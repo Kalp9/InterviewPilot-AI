@@ -7,6 +7,46 @@ const ai = new GoogleGenAI({
     apiKey: process.env.GOOGLE_GENAI_API_KEY
 })
 
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3-flash-preview"
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function getAiErrorStatus(error) {
+    if (error.status || error.statusCode || error.code) {
+        return Number(error.status || error.statusCode || error.code)
+    }
+
+    try {
+        return Number(JSON.parse(error.message).error?.code)
+    } catch {
+        return undefined
+    }
+}
+
+async function generateContentWithRetry(request, maxAttempts = 3) {
+    let lastError
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            return await ai.models.generateContent(request)
+        } catch (error) {
+            lastError = error
+            const status = getAiErrorStatus(error)
+            const isRetryable = [ 429, 500, 502, 503, 504 ].includes(status)
+
+            if (!isRetryable || attempt === maxAttempts) {
+                error.status = status || error.status || 500
+                throw error
+            }
+
+            await sleep(1000 * attempt)
+        }
+    }
+
+    throw lastError
+}
 
 const interviewReportSchema = z.object({
     matchScore: z.number().describe("A score between 0 and 100 indicating how well the candidate's profile matches the job describe"),
@@ -41,8 +81,8 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
                         Job Description: ${jobDescription}
 `
 
-    const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
+    const response = await generateContentWithRetry({
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
             responseMimeType: "application/json",
@@ -95,8 +135,8 @@ async function generateResumePdf({ resume, selfDescription, jobDescription }) {
                         The resume should not be so lengthy, it should ideally be 1-2 pages long when converted to PDF. Focus on quality rather than quantity and make sure to include all the relevant information that can increase the candidate's chances of getting an interview call for the given job description.
                     `
 
-    const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
+    const response = await generateContentWithRetry({
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
             responseMimeType: "application/json",

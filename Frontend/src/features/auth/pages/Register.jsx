@@ -13,12 +13,14 @@ const Register = () => {
     
     const handleSubmit = async (e) => {
         e.preventDefault()
-        await handleRegister({username,email,password})
-        navigate("/")
+        const isRegistered = await handleRegister({username,email,password})
+        if (isRegistered) {
+            navigate("/")
+        }
     }
 
     if(loading){
-        return (<main><h1>Loading.......</h1></main>)
+        return (<main className="loader-container"><div className="spinner"></div></main>)
     }
 
     return (

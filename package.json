@@ -1,0 +1,14 @@
+{
+  "name": "interview-ai",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm --prefix Backend run dev\" \"npm --prefix Frontend run dev -- --host 127.0.0.1\"",
+    "install:all": "npm install && npm --prefix Backend install && npm --prefix Frontend install",
+    "build": "npm --prefix Frontend run build",
+    "lint": "npm --prefix Frontend run lint"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

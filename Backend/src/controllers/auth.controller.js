@@ -1,7 +1,31 @@
 const userModel = require("../models/user.model")
 const bcrypt = require("bcryptjs")
 const jwt = require("jsonwebtoken")
+const crypto = require("crypto")
 const tokenBlacklistModel = require("../models/blacklist.model")
+
+function getAuthCookieOptions() {
+    const isProduction = process.env.NODE_ENV === "production"
+
+    return {
+        httpOnly: true,
+        sameSite: isProduction ? "none" : "lax",
+        secure: isProduction,
+        maxAge: 24 * 60 * 60 * 1000
+    }
+}
+
+function signAuthToken(user) {
+    if (!process.env.JWT_SECRET) {
+        throw new Error("JWT_SECRET is not configured")
+    }
+
+    return jwt.sign(
+        { id: user._id, username: user.username, jti: crypto.randomUUID() },
+        process.env.JWT_SECRET,
+        { expiresIn: "1d" }
+    )
+}
 
 /**
  * @name registerUserController
@@ -36,13 +60,9 @@ async function registerUserController(req, res) {
         password: hash
     })
 
-    const token = jwt.sign(
-        { id: user._id, username: user.username },
-        process.env.JWT_SECRET,
-        { expiresIn: "1d" }
-    )
+    const token = signAuthToken(user)
 
-    res.cookie("token", token)
+    res.cookie("token", token, getAuthCookieOptions())
 
 
     res.status(201).json({
@@ -82,13 +102,9 @@ async function loginUserController(req, res) {
         })
     }
 
-    const token = jwt.sign(
-        { id: user._id, username: user.username },
-        process.env.JWT_SECRET,
-        { expiresIn: "1d" }
-    )
+    const token = signAuthToken(user)
 
-    res.cookie("token", token)
+    res.cookie("token", token, getAuthCookieOptions())
     res.status(200).json({
         message: "User loggedIn successfully.",
         user: {
@@ -112,7 +128,7 @@ async function logoutUserController(req, res) {
         await tokenBlacklistModel.create({ token })
     }
 
-    res.clearCookie("token")
+    res.clearCookie("token", getAuthCookieOptions())
 
     res.status(200).json({
         message: "User logged out successfully"
